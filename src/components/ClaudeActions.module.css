@@ -5,6 +5,13 @@
   margin-top: var(--space-md);
 }
 
+.explainHint {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+}
+
 .exportCard {
   margin-top: 1.75rem;
   border: 1px solid var(--border-default);

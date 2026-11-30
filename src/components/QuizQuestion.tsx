@@ -22,7 +22,7 @@ export interface QuizQuestionProps {
   revealMode: RevealMode;
   isHintRevealed: boolean;
   /** Certification name, used in the "Explain with Claude" prompt. */
-  certName?: string;
+  certName: string;
   onToggleBookmark: () => void;
   onOptionChange: (optionId: string) => void;
   onToggleStrikethrough?: (optionId: string) => void;
@@ -382,8 +382,9 @@ export function QuizQuestion({
       )}
       {isRevealed && !isCorrect && (
         <ExplainWithClaude
+          key={question.id}
           prompt={buildExplainPrompt(
-            certName ?? question.cert,
+            certName,
             question,
             selectedOptionIds,
             domainName,

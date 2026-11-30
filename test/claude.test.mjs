@@ -79,10 +79,35 @@ test("buildMissedQuestionsExport numbers every missed question", () => {
   assert.match(text, /## Question 2 of 2/);
 });
 
+test("formatQuestionForClaude joins multi-select letters", () => {
+  const text = formatQuestionForClaude(
+    question({ type: "multi", correct: ["a", "b"] }),
+    ["c", "b"],
+  );
+
+  assert.match(text, /My answer: A, C\n/);
+  assert.match(text, /Correct answer: B, C\n/);
+});
+
+test("buildMissedQuestionsExport uses the singular for a one-question session", () => {
+  const missed = [{ question: question(), selectedOptionIds: [] }];
+  const text = buildMissedQuestionsExport("Demo Cert", missed, 1);
+
+  assert.match(text, /missed 1 of 1 question\. /);
+});
+
 test("claudeChatUrl prefills short prompts and falls back for long ones", () => {
   assert.equal(
     claudeChatUrl("why? a&b"),
     `${CLAUDE_NEW_CHAT_URL}?q=why%3F%20a%26b`,
   );
   assert.equal(claudeChatUrl("x".repeat(10000)), CLAUDE_NEW_CHAT_URL);
+});
+
+test("claudeChatUrl prefills up to exactly 6000 URL characters", () => {
+  const prefixLength = `${CLAUDE_NEW_CHAT_URL}?q=`.length;
+  const atLimit = "x".repeat(6000 - prefixLength);
+
+  assert.equal(claudeChatUrl(atLimit).length, 6000);
+  assert.equal(claudeChatUrl(`${atLimit}x`), CLAUDE_NEW_CHAT_URL);
 });

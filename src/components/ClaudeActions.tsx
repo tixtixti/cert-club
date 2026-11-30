@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { CLAUDE_NEW_CHAT_URL, claudeChatUrl } from "../lib/claude";
 import styles from "./ClaudeActions.module.css";
@@ -16,15 +16,17 @@ async function copyText(text: string): Promise<boolean> {
 
 function useCopy(text: string): [CopyState, () => void] {
   const [state, setState] = useState<CopyState>("idle");
+  const resetTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  useEffect(() => {
-    if (state === "idle") return;
-    const timeout = setTimeout(() => setState("idle"), 2500);
-    return () => clearTimeout(timeout);
-  }, [state]);
+  useEffect(() => () => clearTimeout(resetTimeout.current), []);
 
   const copy = () => {
-    void copyText(text).then((ok) => setState(ok ? "copied" : "failed"));
+    void copyText(text).then((ok) => {
+      // Restart the reset timer so a repeat click keeps the label visible.
+      clearTimeout(resetTimeout.current);
+      setState(ok ? "copied" : "failed");
+      resetTimeout.current = setTimeout(() => setState("idle"), 2500);
+    });
   };
   return [state, copy];
 }
@@ -42,14 +44,17 @@ export interface ExplainWithClaudeProps {
 /** Shown beside a missed question: opens claude.ai with the prompt typed in. */
 export function ExplainWithClaude({ prompt }: ExplainWithClaudeProps) {
   const [copyState, copy] = useCopy(prompt);
+  const chatUrl = claudeChatUrl(prompt);
+  const isPrefilled = chatUrl !== CLAUDE_NEW_CHAT_URL;
 
   return (
     <div className={styles.explainRow}>
       <a
         className="button button-secondary"
-        href={claudeChatUrl(prompt)}
+        href={chatUrl}
         target="_blank"
         rel="noreferrer"
+        onClick={isPrefilled ? undefined : copy}
       >
         Explain with Claude
         <span aria-hidden="true">↗</span>
@@ -57,6 +62,12 @@ export function ExplainWithClaude({ prompt }: ExplainWithClaudeProps) {
       <button type="button" className="button button-secondary" onClick={copy}>
         {copyLabel(copyState, "Copy prompt")}
       </button>
+      {!isPrefilled && (
+        <p className={styles.explainHint}>
+          This prompt is too long to prefill. It is copied when you open Claude
+          — paste it into the new chat.
+        </p>
+      )}
       <span className="sr-only" role="status">
         {copyState === "copied" ? "Prompt copied to clipboard." : ""}
         {copyState === "failed" ? "Could not copy the prompt." : ""}
@@ -100,7 +111,8 @@ export function ClaudeExport({
     link.href = url;
     link.download = fileName;
     link.click();
-    URL.revokeObjectURL(url);
+    // Revoking synchronously can abort the download in some browsers.
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   return (
